@@ -1,0 +1,2612 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Учет аренды домиков</title>
+    
+    <!-- PWA настройки для установки на рабочий стол -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Учет домиков">
+    <meta name="theme-color" content="#4CAF50">
+    
+    <!-- Иконки для рабочего стола -->
+    <link rel="icon" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%234CAF50'/><text x='50' y='60' font-size='60' text-anchor='middle' fill='white'>🏠</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%234CAF50'/><text x='50' y='60' font-size='60' text-anchor='middle' fill='white'>🏠</text></svg>">
+    
+    <!-- Firebase библиотеки -->
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore-compat.js"></script>
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .screen {
+            display: none;
+            padding: 20px;
+        }
+        
+        .active {
+            display: block;
+        }
+        
+        .btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            margin: 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        
+        .btn-service {
+            background: #2196F3;
+        }
+        
+        .btn-service.active {
+            background: #1976D2;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .btn-payment {
+            background: #FF9800;
+        }
+        
+        .btn-payment.active {
+            background: #F57C00;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .btn-not-rented {
+            background: #f44336;
+        }
+        
+        .btn-not-rented.active {
+            background: #d32f2f;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .domki-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+            flex-wrap: wrap;
+        }
+        
+        .domki-tab {
+            padding: 15px 25px;
+            cursor: pointer;
+            border: none;
+            background: #f5f5f5;
+            margin-right: 5px;
+            border-radius: 8px 8px 0 0;
+            font-weight: bold;
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        .domki-tab.active {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .service-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .service-item {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .service-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .service-item.active {
+            border-color: #2196F3;
+            background: #f0f8ff;
+        }
+        
+        .service-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: #f5f5f5;
+        }
+        
+        .calculation-box {
+            background: #f9f9f9;
+            border: 2px solid #4CAF50;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .payment-section {
+            background: #fff3e0;
+            border: 2px solid #FF9800;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .input-field {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .input-field:disabled {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+        
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 8px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        
+        .summary-label {
+            flex: 1;
+            font-weight: bold;
+        }
+        
+        .summary-value {
+            flex: 1;
+            text-align: right;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        .admin-panel {
+            background: #fff3e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .price-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+        
+        .price-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+        
+        .user-badge {
+            display: inline-block;
+            background: #ff9800;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        .status-section {
+            text-align: center;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+        }
+
+        .days-selector {
+            background: #e8f5e8;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .days-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+
+        .day-btn {
+            padding: 10px 20px;
+            border: 2px solid #4CAF50;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .day-btn.active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin: 15px 0;
+        }
+
+        .calendar-day {
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+            background: white;
+        }
+
+        .calendar-day.holiday {
+            background: #ffcdd2;
+            border-color: #f44336;
+        }
+
+        .calendar-day.weekend {
+            background: #fff3e0;
+        }
+
+        .calendar-day.today {
+            background: #e8f5e8;
+            border-color: #4CAF50;
+        }
+
+        .whatsapp-settings {
+            background: #e8f5e8;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .price-input {
+            width: 100px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: right;
+        }
+
+        .payment-totals {
+            background: #e3f2fd;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .archive-item {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .archive-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-color: #4CAF50;
+        }
+
+        .archive-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .archive-date {
+            font-weight: bold;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .archive-amount {
+            font-weight: bold;
+            color: #4CAF50;
+            font-size: 18px;
+        }
+
+        .archive-details {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .extension-badge {
+            background: #ff9800;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .unallocated-funds {
+            background: #ffebee;
+            border: 2px solid #f44336;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .archive-detail-view {
+            background: #f9f9f9;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 2px solid #4CAF50;
+        }
+
+        .delete-btn {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        .delete-btn:hover {
+            background: #d32f2f;
+        }
+
+        /* Стили для мобильных устройств */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                border-radius: 10px;
+            }
+            
+            .header {
+                padding: 15px;
+            }
+            
+            .screen {
+                padding: 15px;
+            }
+            
+            .btn {
+                padding: 15px;
+                font-size: 16px;
+                margin: 5px 0;
+                width: 100%;
+            }
+            
+            .domki-tabs {
+                flex-direction: column;
+                gap: 5px;
+            }
+            
+            .domki-tab {
+                padding: 15px;
+                border-radius: 8px;
+                margin-right: 0;
+            }
+            
+            .service-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .input-field {
+                font-size: 16px;
+                padding: 12px;
+            }
+            
+            .calculation-box,
+            .payment-section {
+                padding: 15px;
+                margin: 15px 0;
+            }
+        }
+
+        /* Стили для установки PWA */
+        .pwa-install-banner {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #4CAF50;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 1000;
+            text-align: center;
+            max-width: 90%;
+            width: 400px;
+        }
+
+        .pwa-install-banner h3 {
+            margin-bottom: 10px;
+        }
+
+        .pwa-install-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+
+        .install-btn {
+            background: white;
+            color: #4CAF50;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .install-btn.secondary {
+            background: transparent;
+            border: 1px solid white;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 Учет аренды домиков</h1>
+            <p id="current-date">Загрузка...</p>
+        </div>
+
+        <!-- Экран авторизации -->
+        <div id="login-screen" class="screen active">
+            <h2>🔐 Авторизация</h2>
+            <div style="background: #f0f8ff; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p><strong>Администратор:</strong> пароль</p>
+                <p><strong>Сотрудник:</strong> любой пароль или пусто</p>
+            </div>
+            
+            <input type="password" id="password" class="input-field" placeholder="Введите пароль">
+            <button class="btn" onclick="loginAsEmployee()">Войти как сотрудник</button>
+            <button class="btn" onclick="loginAsAdmin()">Войти как администратор</button>
+        </div>
+
+        <!-- Главное меню -->
+        <div id="main-menu" class="screen">
+            <h2>📋 Главное меню 
+                <span id="user-badge" class="user-badge">сотрудник</span>
+            </h2>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0;">
+                <button class="btn" onclick="showScreen('report-screen')">
+                    📊 Создать отчет
+                </button>
+                
+                <button class="btn" onclick="showScreen('daily-summary')">
+                    📈 Итоги за день
+                </button>
+
+                <button class="btn" onclick="showScreen('archive-screen')">
+                    📁 Архив отчетов
+                </button>
+                
+                <button id="admin-btn" class="btn" style="display: none;" 
+                        onclick="showScreen('admin-screen')">
+                    ⚙️ Админ-панель
+                </button>
+                
+                <button class="btn" onclick="logout()">
+                    🔐 Сменить пользователя
+                </button>
+            </div>
+        </div>
+
+        <!-- Создание отчета по домикам -->
+        <div id="report-screen" class="screen">
+            <h2>📊 Отчет за <span id="report-date">Загрузка...</span></h2>
+            <p style="color: #666; margin-bottom: 15px;">
+                Тип дня: <span id="current-day-type" style="font-weight: bold; color: #4CAF50;">Загрузка...</span>
+            </p>
+            
+            <div class="domki-tabs">
+                <button class="domki-tab active" onclick="switchDomki(1)">Домик 1</button>
+                <button class="domki-tab" onclick="switchDomki(2)">Домик 2</button>
+                <button class="domki-tab" onclick="switchDomki(3)">Домик 3</button>
+                <button class="domki-tab" onclick="switchDomki(4)">Домик 4</button>
+            </div>
+            
+            <div id="domki-content">
+                <div style="text-align: center; padding: 40px; color: #666;">
+                    Загрузка данных домика...
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn" onclick="showScreen('daily-summary')">📈 Перейти к итогам</button>
+                <button class="btn" onclick="showScreen('main-menu')">← Назад</button>
+            </div>
+        </div>
+
+        <!-- Итоги за день -->
+        <div id="daily-summary" class="screen">
+            <h2>📈 Итоги за <span id="summary-date">Загрузка...</span></h2>
+            
+            <div class="calculation-box">
+                <h3>💰 Финансовые итоги</h3>
+                <div id="daily-totals">
+                    <div style="text-align: center; color: #666; padding: 20px;">
+                        Загрузка данных...
+                    </div>
+                </div>
+            </div>
+
+            <div class="payment-totals">
+                <h3>💳 Распределение по способам оплаты</h3>
+                <div id="payment-distribution">
+                    <div style="text-align: center; color: #666; padding: 10px;">
+                        Загрузка данных...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок нераспределенных средств -->
+            <div id="unallocated-funds-section" class="unallocated-funds" style="display: none;">
+                <h3>⚠️ Нераспределенные средства</h3>
+                <div id="unallocated-funds-display"></div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn" onclick="sendWhatsAppReport()">📱 Отправить в WhatsApp</button>
+                <button class="btn" onclick="saveDailyReport()">💾 Сохранить отчет</button>
+                <button class="btn" onclick="showScreen('main-menu')">Главное меню</button>
+            </div>
+        </div>
+
+        <!-- Архив отчетов -->
+        <div id="archive-screen" class="screen">
+            <h2>📁 Архив отчетов</h2>
+            
+            <div class="archive-stats" id="archive-stats">
+                <!-- Статистика будет заполнена динамически -->
+            </div>
+
+            <div class="archive-list" id="archive-list">
+                <div style="text-align: center; color: #666; padding: 40px;">
+                    Загрузка архива отчетов...
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn" onclick="showScreen('main-menu')">← Назад</button>
+            </div>
+        </div>
+
+        <!-- Детальный просмотр архива -->
+        <div id="archive-detail-screen" class="screen">
+            <h2>📋 Детали отчета за <span id="archive-detail-date">Загрузка...</span></h2>
+            
+            <div id="archive-detail-content" class="archive-detail-view">
+                <!-- Детали отчета будут заполнены динамически -->
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn" onclick="showScreen('archive-screen')">← Назад к архиву</button>
+                <button id="delete-report-btn" class="btn delete-btn" style="display: none;" 
+                        onclick="deleteArchiveReport()">🗑️ Удалить отчет</button>
+            </div>
+        </div>
+
+        <!-- Админ-панель -->
+        <div id="admin-screen" class="screen">
+            <h2>⚙️ Админ-панель</h2>
+            
+            <div class="admin-panel">
+                <h3>💵 Управление ценами услуг</h3>
+                <div id="prices-editor">
+                    <div style="text-align: center; color: #666; padding: 20px;">
+                        Загрузка редактора цен...
+                    </div>
+                </div>
+                
+                <h3 style="margin-top: 30px;">📅 Цены по типам дней</h3>
+                <div id="day-type-editor">
+                    <div style="text-align: center; color: #666; padding: 20px;">
+                        Загрузка типов дней...
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 30px;">🎉 Календарь праздничных дней</h3>
+                <div id="calendar-container">
+                    <div style="text-align: center; color: #666; padding: 20px;">
+                        Загрузка календаря...
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 30px;">📱 Настройка WhatsApp</h3>
+                <div class="whatsapp-settings">
+                    <p><strong>Номера телефонов для рассылки:</strong></p>
+                    <textarea id="whatsapp-numbers" class="input-field" placeholder="Введите номера телефонов через запятую&#10;Например: 79001234567, 79007654321" rows="4" style="margin: 10px 0;"></textarea>
+                    <button class="btn" onclick="saveWhatsAppNumbers()">💾 Сохранить номера</button>
+                    <p style="margin-top: 10px; font-size: 12px; color: #666;">
+                        Формат: 79XXXXXXXXX (11 цифр без +7)
+                    </p>
+                </div>
+
+                <h3 style="margin-top: 30px;">🔄 Управление новым днем</h3>
+                <div class="whatsapp-settings">
+                    <p><strong>Сброс дополнительных услуг для нового дня:</strong></p>
+                    <button class="btn" onclick="resetServicesForNewDay()">🔄 Сбросить услуги для нового дня</button>
+                    <p style="margin-top: 10px; font-size: 12px; color: #666;">
+                        Обнулит все дополнительные услуги кроме аренды. Для домиков с продлением аренды сохранит возможность заказа чана, бани, дров.
+                    </p>
+                </div>
+
+                <h3 style="margin-top: 30px;">🔄 Синхронизация данных</h3>
+                <div class="whatsapp-settings">
+                    <p><strong>Принудительная синхронизация данных:</strong></p>
+                    <button class="btn" onclick="forceSync()">🔄 Синхронизировать данные</button>
+                    <p style="margin-top: 10px; font-size: 12px; color: #666;">
+                        Обновит данные на всех устройствах. Используйте при рассинхронизации архивов.
+                    </p>
+                </div>
+            </div>
+            
+            <button class="btn" onclick="showScreen('main-menu')">← Назад</button>
+        </div>
+    </div>
+
+    <!-- Баннер установки PWA -->
+    <div id="pwa-install-banner" class="pwa-install-banner" style="display: none;">
+        <h3>📱 Установить приложение?</h3>
+        <p>Добавьте иконку на рабочий стол для быстрого доступа</p>
+        <div class="pwa-install-buttons">
+            <button class="install-btn" onclick="installPWA()">Установить</button>
+            <button class="install-btn secondary" onclick="closePWAInstall()">Позже</button>
+        </div>
+    </div>
+
+    <script>
+        // Firebase конфигурация
+        const firebaseConfig = {
+            apiKey: "AIzaSyALLQ--AoTu1vpKjAYOej13PVXDCCNiB6M",
+            authDomain: "domki-rental.firebaseapp.com",
+            projectId: "domki-rental",
+            storageBucket: "domki-rental.firebasestorage.app",
+            messagingSenderId: "919003322522",
+            appId: "1:919003322522:web:3a1c04e8de2befb92da723"
+        };
+
+        // Инициализация Firebase
+        let db;
+        try {
+            const app = firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore(app);
+            console.log('Firebase подключен');            
+        } catch (error) {
+            console.log('Firebase не подключен, используется локальное хранилище');
+        }
+
+        // Функция для показа временных сообщений        
+        function showTempMessage(text) {
+            const message = document.createElement('div');
+            message.style.cssText = `
+                position: fixed;
+                top: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #333;
+                color: white;
+                padding: 10px 20px;
+                border-radius: 5px;
+                z-index: 10000;
+                font-size: 14px;
+            `;
+            message.textContent = text;
+            document.body.appendChild(message);
+
+            // Удаляем через 3 секунды
+            setTimeout(() => {
+                if (document.body.contains(message)) {
+                    document.body.removeChild(message);
+                }
+            }, 3000);
+        }
+
+        // Улучшенные функции для работы с облачной БД
+        async function saveToCloud() {
+            if (!db) {
+                return;
+            }
+            try {
+                // Создаём копию данных без временных полей
+                const { currentUser, currentDomki, currentDate, ...dataToSave } = appData;
+                
+                await db.collection('appData').doc('main').set({
+                    data: dataToSave,
+                    lastUpdated: new Date().toISOString(),
+                    syncVersion: (appData.syncVersion || 0) + 1
+                });
+                appData.syncVersion = (appData.syncVersion || 0) + 1;
+                console.log('Данные сохранены в облако');
+            } catch (error) {
+                console.error('Ошибка сохранения в облако:', error);
+            }
+        }
+
+        async function loadFromCloud() {
+            if (!db) return;
+    
+            try {
+                const doc = await db.collection('appData').doc('main').get();
+                if (doc.exists) {
+                    const cloudData = doc.data();
+                    const cloudAppData = cloudData.data;
+                    
+                    // Сохраняем локальный архив перед загрузкой из облака
+                    const localArchive = appData.archive || [];
+                    
+                    // Загружаем данные из облака
+                    const cloudArchive = cloudAppData.archive || [];
+                    
+                    // Создаём Set для быстрого поиска отчётов по уникальному ключу
+                    // Используем дату + timestamp создания (если есть) или полное содержимое для уникальности
+                    const cloudArchiveKeys = new Set(
+                        cloudArchive.map(r => {
+                            // Используем дату + детальную информацию для более точного сравнения
+                            const reportDetails = JSON.stringify({
+                                date: r.date,
+                                totalIncome: r.totalIncome,
+                                netIncome: r.netIncome,
+                                totalChans: r.totalChans,
+                                totalBanyas: r.totalBanyas,
+                                totalDrova: r.totalDrova || 0
+                            });
+                            return reportDetails;
+                        })
+                    );
+                    
+                    // Объединяем архивы: добавляем локальные отчёты, которых нет в облаке
+                    const mergedArchive = [...cloudArchive];
+                    localArchive.forEach(localReport => {
+                        const reportDetails = JSON.stringify({
+                            date: localReport.date,
+                            totalIncome: localReport.totalIncome,
+                            netIncome: localReport.netIncome,
+                            totalChans: localReport.totalChans,
+                            totalBanyas: localReport.totalBanyas,
+                            totalDrova: localReport.totalDrova || 0
+                        });
+                        if (!cloudArchiveKeys.has(reportDetails)) {
+                            mergedArchive.push(localReport);
+                        }
+                    });
+                    
+                    // Сортируем архив по дате (новые первыми)
+                    mergedArchive.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    
+                    // Сохраняем текущие локальные настройки пользователя перед загрузкой из облака
+                    const currentUser = appData.currentUser;
+                    const currentDomki = appData.currentDomki;
+                    const currentDate = appData.currentDate;
+                    
+                    // Обновляем appData с объединённым архивом и данными из облака
+                    appData = {
+                        ...cloudAppData,                    // все данные из облака (цены, настройки, праздники и т.д.)
+                        archive: mergedArchive,             // объединённый архив
+                        currentUser: currentUser,           // сохраняем локальные настройки пользователя
+                        currentDomki: currentDomki,
+                        currentDate: currentDate
+                    };
+                    
+                    // Всегда сохраняем объединённые данные в localStorage (локальная база НЕ очищается)
+                    localStorage.setItem('domkiAppData', JSON.stringify(appData));
+                    
+                    // Если архив был изменён (объединён), сохраняем обратно в облако
+                    if (mergedArchive.length > cloudArchive.length) {
+                        console.log(`Объединено архивов: ${cloudArchive.length} из облака + ${mergedArchive.length - cloudArchive.length} локальных = ${mergedArchive.length} всего`);
+                        await saveToCloud();
+                    }
+                    
+                    console.log('Данные загружены из облака');
+                }
+            } catch (error) {
+                console.error('Ошибка загрузки из облака:', error);
+            }
+        }
+
+        // Функция принудительной синхронизации
+        async function forceSync() {
+            await loadFromCloud();
+            await saveToCloud();
+            showTempMessage('✅ Синхронизация завершена');
+        }
+
+        // Данные приложения
+        let appData = {
+            currentUser: 'employee',
+            currentDomki: 1,
+            currentDate: new Date(),
+            prices: {
+                guest_extra: 1000,
+                animal_fee: 1000,
+                chan: 5000,
+                banya: 5000,
+                drova: 250,
+                zalog_base: 5000,
+                zalog_animal: 15000
+            },
+            dayTypePrices: {
+                'weekday': 8000,
+                'friday': 10000,
+                'saturday': 12000,
+                'sunday': 10000,
+                'holiday': 15000
+            },
+            dailyData: {
+                1: { rented: true, daysRented: 1, startDate: null, guests: 0, animals: 0, chan: false, banya: false, drova: false, payments: {}, isExtension: false },
+                2: { rented: true, daysRented: 1, startDate: null, guests: 0, animals: 0, chan: false, banya: false, drova: false, payments: {}, isExtension: false },
+                3: { rented: true, daysRented: 1, startDate: null, guests: 0, animals: 0, chan: false, banya: false, drova: false, payments: {}, isExtension: false },
+                4: { rented: true, daysRented: 1, startDate: null, guests: 0, animals: 0, chan: false, banya: false, drova: false, payments: {}, isExtension: false }
+            },
+            paymentMethods: ['Карта Эльдар', 'Карта Ольга', 'Наличные'],
+            archive: [],
+            holidays: [],
+            whatsappNumbers: [],
+            lastResetDate: null,
+            syncVersion: 0
+        };
+
+        // PWA функциональность
+        let deferredPrompt;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // Показываем баннер установки через 3 секунды
+            setTimeout(() => {
+                if (isMobileDevice() && !isRunningAsPWA()) {
+                    showPWAInstallBanner();
+                }
+            }, 3000);
+        });
+
+        function isMobileDevice() {
+            return /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        function isRunningAsPWA() {
+            return window.matchMedia('(display-mode: standalone)').matches || 
+                   window.navigator.standalone === true;
+        }
+
+        function showPWAInstallBanner() {
+            document.getElementById('pwa-install-banner').style.display = 'block';
+        }
+
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('Приложение установлено');
+                        closePWAInstall();
+                    }
+                });
+            } else {
+                // Если браузер не поддерживает автоматическую установку, показываем инструкцию
+                showManualInstallInstructions();
+            }
+        }
+
+        function closePWAInstall() {
+            document.getElementById('pwa-install-banner').style.display = 'none';
+        }
+
+        function showManualInstallInstructions() {
+            const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+            const isAndroid = /Android/i.test(navigator.userAgent);
+            
+            let message = '';
+            
+            if (isIOS) {
+                message = `
+                    <h3>📱 Инструкция для iPhone/iPad:</h3>
+                    <p>1. Нажмите кнопку "Поделиться" 📤</p>
+                    <p>2. Прокрутите вниз и выберите "На экран «Домой»"</p>
+                    <p>3. Нажмите "Добавить"</p>
+                `;
+            } else if (isAndroid) {
+                message = `
+                    <h3>📱 Инструкция для Android:</h3>
+                    <p>1. Нажмите меню (три точки) ⋮</p>
+                    <p>2. Выберите "Добавить на главный экран"</p>
+                    <p>3. Нажмите "Добавить"</p>
+                `;
+            } else {
+                message = `
+                    <h3>📱 Инструкция по установке:</h3>
+                    <p>В меню браузера выберите "Установить приложение" или "Добавить на главный экран"</p>
+                `;
+            }
+            
+            alert(message);
+        }
+
+        // Основной код приложения
+        async function init() {
+            console.log('Инициализация приложения');
+            await loadFromStorage();
+            migrateArchiveData();
+            checkNewDayReset();
+            checkPeriodReset();
+            updateCurrentDate();
+            
+            // Автоматически обновляем статусы всех домиков при загрузке
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                updateRentalStatus(domkiNumber);
+                checkRentalExpiry(domkiNumber);
+            }
+            
+            renderDomkiContent(1);
+            updatePricesEditor();
+            updateDayTypeEditor();
+            generateCalendar();
+            loadWhatsAppNumbers();
+        }
+
+        // НОВАЯ ФУНКЦИЯ: Расчет полной стоимости аренды (100%)
+        function calculateFullRentPrice(startDate, days) {
+            let totalRent = 0;
+            
+            for (let i = 0; i < days; i++) {
+                const currentDate = new Date(startDate);
+                currentDate.setDate(startDate.getDate() + i);
+                const dateStr = currentDate.toISOString().split('T')[0];
+                
+                let dayType;
+                if (appData.holidays.includes(dateStr)) {
+                    dayType = 'holiday';
+                } else {
+                    const dayOfWeek = currentDate.getDay();
+                    switch(dayOfWeek) {
+                        case 0: dayType = 'sunday'; break;
+                        case 5: dayType = 'friday'; break;
+                        case 6: dayType = 'saturday'; break;
+                        default: dayType = 'weekday';
+                    }
+                }
+                
+                totalRent += appData.dayTypePrices[dayType] || 0;
+            }
+            
+            return totalRent; // 100% стоимости
+        }
+
+        // Функция миграции данных для новой статистики
+        function migrateArchiveData() {
+            let needsMigration = false;
+            
+            // Проверяем, нужно ли мигрировать данные
+            appData.archive.forEach(report => {
+                if (!report.periodInfo) {
+                    needsMigration = true;
+                }
+            });
+            
+            if (needsMigration) {
+                console.log('Миграция архивных данных...');
+                appData.archive.forEach(report => {
+                    if (!report.periodInfo) {
+                        // Добавляем информацию о периоде к старым отчетам
+                        const reportDate = new Date(report.date);
+                        report.periodInfo = getPeriodForDate(reportDate);
+                    }
+                });
+                saveToStorage();
+                console.log('Миграция завершена');
+            }
+        }
+
+        // Функция определения периода для даты (20-19 числа)
+        function getPeriodForDate(date) {
+            const year = date.getFullYear();
+            const month = date.getMonth();
+            const day = date.getDate();
+            
+            let periodStart, periodEnd, periodName;
+            
+            if (day >= 20) {
+                // Период с 20 текущего месяца по 19 следующего
+                periodStart = new Date(year, month, 20);
+                periodEnd = new Date(year, month + 1, 19);
+                periodName = `${periodStart.toLocaleDateString('ru-RU', { month: 'long' })} ${year}`;
+            } else {
+                // Период с 20 прошлого месяца по 19 текущего
+                periodStart = new Date(year, month - 1, 20);
+                periodEnd = new Date(year, month, 19);
+                periodName = `${periodStart.toLocaleDateString('ru-RU', { month: 'long' })} ${year}`;
+            }
+            
+            return {
+                startDate: periodStart.toISOString(),
+                endDate: periodEnd.toISOString(),
+                periodName: periodName,
+                year: year,
+                month: periodStart.getMonth() + 1
+            };
+        }
+
+        // Функция для автоматической проверки 20 числа
+        function checkPeriodReset() {
+            const today = new Date();
+            const currentDay = today.getDate();
+            
+            // Если сегодня 20 число, можно добавить логику для уведомления о новом периоде
+            if (currentDay === 20) {
+                console.log('Начало нового расчетного периода (20 число)');
+                // Здесь можно добавить уведомление или другую логику
+            }
+        }
+
+        // Функция для получения текущего дня аренды
+        function getCurrentRentalDay(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented || !data.startDate) return 1;
+            
+            const startDate = new Date(data.startDate);
+            const currentDate = new Date();
+            
+            // Приводим даты к началу дня для точного расчета
+            const start = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+            const current = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+            
+            // Разница в днях
+            const diffTime = current - start;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            
+            return Math.min(Math.max(diffDays, 1), data.daysRented);
+        }
+
+        // Функция автоматического обновления статуса аренды
+        function updateRentalStatus(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented) return false;
+            
+            const currentDay = getCurrentRentalDay(domkiNumber);
+            const wasExtension = data.isExtension;
+            
+            // Автоматически определяем продление (все дни кроме первого)
+            data.isExtension = currentDay > 1;
+            
+            // Возвращаем true если статус изменился
+            return wasExtension !== data.isExtension;
+        }
+
+        // Функция проверки срока аренды
+        function checkRentalExpiry(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented || !data.startDate) return;
+            
+            const currentDay = getCurrentRentalDay(domkiNumber);
+            
+            // Если текущий день превысил количество дней аренды - автоматически завершаем
+            if (currentDay > data.daysRented) {
+                data.rented = false;
+                data.guests = 0;
+                data.animals = 0;
+                data.chan = false;
+                data.banya = false;
+                data.drova = false;
+                data.payments = {};
+                data.isExtension = false;
+                data.startDate = null;
+                saveToStorage();
+                return true;
+            }
+            
+            return false;
+        }
+
+        function checkNewDayReset() {
+            const today = new Date().toDateString();
+            if (appData.lastResetDate !== today) {
+                resetServicesForNewDay();
+                appData.lastResetDate = today;
+                saveToStorage();
+            }
+        }
+
+        function resetServicesForNewDay() {
+            const today = new Date().toDateString();
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                
+                if (data.rented) {
+                    // Проверяем, не истекла ли аренда
+                    const currentDay = getCurrentRentalDay(domkiNumber);
+                    if (currentDay > data.daysRented) {
+                        // Аренда истекла - завершаем
+                        data.rented = false;
+                        data.guests = 0;
+                        data.animals = 0;
+                        data.chan = false;
+                        data.banya = false;
+                        data.drova = false;
+                        data.payments = {};
+                        data.isExtension = false;
+                        data.startDate = null;
+                        continue;
+                    }
+                    
+                    // Сбрасываем только услуги для нового дня
+                    data.chan = false;
+                    data.banya = false;
+                    data.drova = false;
+                    data.payments = {};
+                    
+                    // Автоматически обновляем статус продления
+                    updateRentalStatus(domkiNumber);
+                }
+            }
+            
+            saveToStorage();
+            if (appData.currentDomki) {
+                renderDomkiContent(appData.currentDomki);
+            }
+            alert('✅ Услуги сброшены для нового дня! Статусы аренды обновлены автоматически.');
+        }
+
+        function updateCurrentDate() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ru-RU');
+            
+            document.getElementById('current-date').textContent = dateStr;
+            document.getElementById('report-date').textContent = dateStr;
+            document.getElementById('summary-date').textContent = dateStr;
+            
+            const dayType = getCurrentDayType();
+            const dayTypeNames = {
+                'weekday': 'Будний день (пн-чт)',
+                'friday': 'Пятница',
+                'saturday': 'Суббота', 
+                'sunday': 'Воскресенье',
+                'holiday': 'Праздничный день'
+            };
+            
+            document.getElementById('current-day-type').textContent = dayTypeNames[dayType];
+        }
+
+        function getCurrentDayType() {
+            const date = new Date();
+            const dateStr = date.toISOString().split('T')[0];
+            
+            if (appData.holidays.includes(dateStr)) {
+                return 'holiday';
+            }
+            
+            const dayOfWeek = date.getDay();
+            
+            switch(dayOfWeek) {
+                case 0: return 'sunday';
+                case 5: return 'friday';
+                case 6: return 'saturday';
+                default: return 'weekday';
+            }
+        }
+
+        // СТАРАЯ ФУНКЦИЯ: Расчет стоимости аренды (1/2) - используется в общем чистом доходе
+        function calculateRentPrice(startDate, days) {
+            let totalRent = 0;
+            
+            for (let i = 0; i < days; i++) {
+                const currentDate = new Date(startDate);
+                currentDate.setDate(startDate.getDate() + i);
+                const dateStr = currentDate.toISOString().split('T')[0];
+                
+                let dayType;
+                if (appData.holidays.includes(dateStr)) {
+                    dayType = 'holiday';
+                } else {
+                    const dayOfWeek = currentDate.getDay();
+                    switch(dayOfWeek) {
+                        case 0: dayType = 'sunday'; break;
+                        case 5: dayType = 'friday'; break;
+                        case 6: dayType = 'saturday'; break;
+                        default: dayType = 'weekday';
+                    }
+                }
+                
+                totalRent += appData.dayTypePrices[dayType] || 0;
+            }
+            
+            return totalRent / 2; // 1/2 стоимости
+        }
+
+        async function saveToStorage() {
+            localStorage.setItem('domkiAppData', JSON.stringify(appData));
+            await saveToCloud(); // Сохраняем и в облако (ждём завершения)
+        }
+
+        async function loadFromStorage() {
+            const saved = localStorage.getItem('domkiAppData');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                appData = { ...appData, ...parsed };
+            }
+            
+            // Загружаем данные из облака (объединяет с локальными)
+            await loadFromCloud();
+            
+            // Очищаем старые отчёты ПОСЛЕ синхронизации с облаком
+            cleanOldArchiveReports();
+        }
+
+        async function cleanOldArchiveReports() {
+            const now = new Date();
+            const monthAgo = new Date(now);
+            monthAgo.setMonth(monthAgo.getMonth() - 1);
+            monthAgo.setDate(monthAgo.getDate() - 15);
+            
+            const beforeCount = appData.archive.length;
+            appData.archive = appData.archive.filter(report => {
+                const reportDate = new Date(report.date);
+                return reportDate >= monthAgo;
+            });
+            
+            // Сохраняем только если были удалены старые отчёты
+            if (appData.archive.length < beforeCount) {
+                await saveToStorage();
+            }
+        }
+
+        async function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            
+            document.getElementById(screenId).classList.add('active');
+            
+            // Перезагружаем данные из облака при смене экрана
+            await loadFromCloud();
+            
+            // Обновляем экран после загрузки данных
+            if (screenId === 'daily-summary') {
+                updateDailySummary();
+            } else if (screenId === 'report-screen') {
+                renderDomkiContent(appData.currentDomki);
+            } else if (screenId === 'archive-screen') {
+                updateArchiveScreen();
+            } else if (screenId === 'admin-screen') {
+                updatePricesEditor();
+                updateDayTypeEditor();
+                generateCalendar();
+                loadWhatsAppNumbers();
+            }
+        }
+
+        function loginAsEmployee() {
+            appData.currentUser = 'employee';
+            updateUI();
+            showScreen('main-menu');
+        }
+
+        function loginAsAdmin() {
+            const password = document.getElementById('password').value;
+            if (password === 'admin123') {
+                appData.currentUser = 'admin';
+                updateUI();
+                showScreen('main-menu');
+            } else {
+                alert('❌ Неверный пароль администратора! Используйте: admin123');
+            }
+        }
+
+        function logout() {
+            showScreen('login-screen');
+        }
+
+        function updateUI() {
+            const badge = document.getElementById('user-badge');
+            const adminBtn = document.getElementById('admin-btn');
+            
+            if (appData.currentUser === 'admin') {
+                badge.textContent = 'администратор';
+                badge.style.background = '#f44336';
+                adminBtn.style.display = 'block';
+            } else {
+                badge.textContent = 'сотрудник';
+                badge.style.background = '#ff9800';
+                adminBtn.style.display = 'none';
+            }
+        }
+
+        function switchDomki(domkiNumber) {
+            document.querySelectorAll('.domki-tab').forEach((tab, index) => {
+                if (index === domkiNumber - 1) {
+                    tab.classList.add('active');
+                } else {
+                    tab.classList.remove('active');
+                }
+            });
+            
+            appData.currentDomki = domkiNumber;
+            renderDomkiContent(domkiNumber);
+        }
+
+        function renderDomkiContent(domkiNumber) {
+            const domkiData = appData.dailyData[domkiNumber];
+            const currentDate = new Date();
+            
+            // Автоматически проверяем и обновляем статус аренды
+            const statusChanged = updateRentalStatus(domkiNumber);
+            const expired = checkRentalExpiry(domkiNumber);
+            
+            if (expired) {
+                alert(`🏠 Домик ${domkiNumber}: срок аренды истек! Аренда автоматически завершена.`);
+            }
+            
+            const currentDay = getCurrentRentalDay(domkiNumber);
+            const rentPrice = domkiData.isExtension ? 0 : calculateRentPrice(currentDate, domkiData.daysRented);
+            const isRented = domkiData.rented;
+            const isExtension = domkiData.isExtension;
+            
+            let content = `
+                <div class="status-section">
+                    <button class="btn ${isRented ? '' : 'btn-not-rented active'}" 
+                            onclick="toggleRentedStatus(${domkiNumber})">
+                        ${isRented ? (isExtension ? '🔄 День ' + currentDay + ' из ' + domkiData.daysRented : '✅ День 1 из ' + domkiData.daysRented) : '🚫 Домик не сдается'}
+                    </button>
+                    ${isExtension ? '<div class="extension-badge">Авто-продление</div>' : ''}
+                    <p style="margin-top: 10px; color: #666;">
+                        ${isRented ? 
+                            (isExtension ? 
+                                `День ${currentDay} из ${domkiData.daysRented} - оплачиваются только услуги` : 
+                                `День 1 из ${domkiData.daysRented} - оплата за все дни + залог`) : 
+                            'Домик не работает - все суммы обнулены'}
+                    </p>
+                    ${isRented && domkiData.startDate ? `
+                        <p style="font-size: 12px; color: #888; margin-top: 5px;">
+                            Начало аренды: ${new Date(domkiData.startDate).toLocaleDateString('ru-RU')}
+                        </p>
+                    ` : ''}
+                </div>
+            `;
+            
+            const disabledAttr = isRented ? '' : 'disabled';
+            const disabledClass = isRented ? '' : 'disabled';
+            
+            if (isRented) {
+                content += `
+                    <div class="days-selector">
+                        <h3>📅 Количество дней аренды</h3>
+                        <div class="days-buttons">
+                            <button class="day-btn ${domkiData.daysRented === 1 ? 'active' : ''}" 
+                                    onclick="updateDaysRented(${domkiNumber}, 1)">
+                                1 день
+                            </button>
+                            <button class="day-btn ${domkiData.daysRented === 2 ? 'active' : ''}" 
+                                    onclick="updateDaysRented(${domkiNumber}, 2)">
+                                2 дня
+                            </button>
+                            <button class="day-btn ${domkiData.daysRented === 3 ? 'active' : ''}" 
+                                    onclick="updateDaysRented(${domkiNumber}, 3)">
+                                3 дня
+                            </button>
+                        </div>
+                        <p style="margin-top: 10px; color: #666; font-size: 14px;">
+                            При ${domkiData.daysRented} днях аренды учитываются цены каждого дня
+                        </p>
+                    </div>
+                `;
+            }
+            
+            content += `
+                <div class="service-grid">
+                    <div class="service-item ${disabledClass}">
+                        <h3>🏠 Аренда домика</h3>
+                        <p style="color: #4CAF50; font-size: 18px; font-weight: bold;">${isRented && !isExtension ? Math.round(rentPrice) + '₽' : '0₽'}</p>
+                        <small>${isRented ? 
+                            (isExtension ? 
+                                'Продление - аренда не взимается' : 
+                                `За ${domkiData.daysRented} дня (1/2 стоимости каждого дня)`) : 
+                            'Домик не сдается'}</small>
+                    </div>
+                    
+                    <div class="service-item">
+                        <h3>👥 Гости</h3>
+                        <select class="input-field" ${disabledAttr} ${isExtension ? 'disabled' : ''} onchange="updateGuests(${domkiNumber}, this.value)">
+                            <option value="0">Выберите</option>
+                            <option value="1" ${domkiData.guests === 1 ? 'selected' : ''}>1 гость</option>
+                            <option value="2" ${domkiData.guests === 2 ? 'selected' : ''}>2 гостя</option>
+                            <option value="3" ${domkiData.guests === 3 ? 'selected' : ''}>3 гостя (+${1000 * domkiData.daysRented}₽)</option>
+                            <option value="4" ${domkiData.guests === 4 ? 'selected' : ''}>4 гостя (+${2000 * domkiData.daysRented}₽)</option>
+                        </select>
+                        ${isExtension ? '<small style="color: #666;">При продлении гости не учитываются</small>' : ''}
+                    </div>
+                    
+                    <div class="service-item">
+                        <h3>🐾 Животные</h3>
+                        <select class="input-field" ${disabledAttr} ${isExtension ? 'disabled' : ''} onchange="updateAnimals(${domkiNumber}, this.value)">
+                            <option value="0">Нет животных</option>
+                            <option value="1" ${domkiData.animals === 1 ? 'selected' : ''}>1 животное (+1000₽)</option>
+                            <option value="2" ${domkiData.animals === 2 ? 'selected' : ''}>2 животных (+2000₽)</option>
+                        </select>
+                        ${isExtension ? '<small style="color: #666;">При продлении животные не учитываются</small>' : ''}
+                    </div>
+                    
+                    <div class="service-item ${domkiData.chan ? 'active' : ''} ${disabledClass}" 
+                         onclick="${isRented ? `toggleService(${domkiNumber}, 'chan')` : ''}">
+                        <h3>Чан</h3>
+                        <p>${appData.prices.chan}₽</p>
+                        ${domkiData.chan ? '<div style="color: #4CAF50;">✓ Выбрано</div>' : ''}
+                    </div>
+                    
+                    <div class="service-item ${domkiData.banya ? 'active' : ''} ${disabledClass}" 
+                         onclick="${isRented ? `toggleService(${domkiNumber}, 'banya')` : ''}">
+                        <h3>Баня</h3>
+                        <p>${appData.prices.banya}₽</p>
+                        ${domkiData.banya ? '<div style="color: #4CAF50;">✓ Выбрано</div>' : ''}
+                    </div>
+                    
+                    <div class="service-item ${domkiData.drova ? 'active' : ''} ${disabledClass}" 
+                         onclick="${isRented ? `toggleService(${domkiNumber}, 'drova')` : ''}">
+                        <h3>Дрова</h3>
+                        <p>${appData.prices.drova}₽</p>
+                        ${domkiData.drova ? '<div style="color: #4CAF50;">✓ Выбрано</div>' : ''}
+                    </div>
+                </div>
+            `;
+            
+            if (isRented) {
+                content += `
+                    <div class="calculation-box">
+                        <h3>🧮 Расчет по домику ${domkiNumber}</h3>
+                        <div>${calculateDomkiTotal(domkiNumber)}</div>
+                    </div>
+                    
+                    <div class="payment-section">
+                        <h3>💳 Способ оплаты</h3>
+                        <div style="display: flex; gap: 10px; margin: 15px 0; flex-wrap: wrap;">
+                            ${appData.paymentMethods.map(method => `
+                                <button class="btn btn-payment ${domkiData.payments[method] ? 'active' : ''}"
+                                        onclick="togglePayment(${domkiNumber}, '${method}')">
+                                    ${method}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div>${renderPaymentDetails(domkiNumber)}</div>
+                    </div>
+                `;
+            } else {
+                content += `
+                    <div class="calculation-box">
+                        <h3>🧮 Расчет по домику ${domkiNumber}</h3>
+                        <div style="text-align: center; color: #666; padding: 20px;">
+                            <h3>🚫 Домик не сдается сегодня</h3>
+                            <p>Все суммы обнулены, доходов от этого домика нет</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('domki-content').innerHTML = content;
+        }
+
+        function toggleRentedStatus(domkiNumber) {
+            const wasRented = appData.dailyData[domkiNumber].rented;
+            appData.dailyData[domkiNumber].rented = !wasRented;
+            
+            if (!wasRented && appData.dailyData[domkiNumber].rented) {
+                // Новая аренда - устанавливаем дату начала
+                appData.dailyData[domkiNumber].startDate = new Date().toISOString();
+                appData.dailyData[domkiNumber].daysRented = 1;
+                appData.dailyData[domkiNumber].isExtension = false;
+                appData.dailyData[domkiNumber].guests = 0;
+                appData.dailyData[domkiNumber].animals = 0;
+                appData.dailyData[domkiNumber].chan = false;
+                appData.dailyData[domkiNumber].banya = false;
+                appData.dailyData[domkiNumber].drova = false;
+                appData.dailyData[domkiNumber].payments = {};
+            } else if (wasRented && !appData.dailyData[domkiNumber].rented) {
+                // Отмена аренды - сбрасываем все
+                appData.dailyData[domkiNumber].guests = 0;
+                appData.dailyData[domkiNumber].animals = 0;
+                appData.dailyData[domkiNumber].daysRented = 1;
+                appData.dailyData[domkiNumber].chan = false;
+                appData.dailyData[domkiNumber].banya = false;
+                appData.dailyData[domkiNumber].drova = false;
+                appData.dailyData[domkiNumber].payments = {};
+                appData.dailyData[domkiNumber].isExtension = false;
+                appData.dailyData[domkiNumber].startDate = null;
+            }
+            
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function updateDaysRented(domkiNumber, days) {
+            if (!appData.dailyData[domkiNumber].rented) return;
+            
+            const oldDays = appData.dailyData[domkiNumber].daysRented;
+            appData.dailyData[domkiNumber].daysRented = days;
+
+            // Если увеличиваем количество дней и это первая установка даты
+            if (!appData.dailyData[domkiNumber].startDate) {
+                appData.dailyData[domkiNumber].startDate = new Date().toISOString();
+            }
+            
+            // Автоматически обновляем статус продления
+            updateRentalStatus(domkiNumber);
+            
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function updateGuests(domkiNumber, count) {
+            if (!appData.dailyData[domkiNumber].rented || appData.dailyData[domkiNumber].isExtension) return;
+            appData.dailyData[domkiNumber].guests = parseInt(count) || 0;
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function updateAnimals(domkiNumber, count) {
+            if (!appData.dailyData[domkiNumber].rented || appData.dailyData[domkiNumber].isExtension) return;
+            appData.dailyData[domkiNumber].animals = parseInt(count) || 0;
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function toggleService(domkiNumber, service) {
+            if (!appData.dailyData[domkiNumber].rented) return;
+            appData.dailyData[domkiNumber][service] = !appData.dailyData[domkiNumber][service];
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function togglePayment(domkiNumber, method) {
+            if (!appData.dailyData[domkiNumber].rented) return;
+            const domkiData = appData.dailyData[domkiNumber];
+            if (domkiData.payments[method]) {
+                delete domkiData.payments[method];
+            } else {
+                domkiData.payments[method] = 0;
+            }
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function updatePaymentAmount(domkiNumber, method, amount) {
+            if (!appData.dailyData[domkiNumber].rented) return;
+            appData.dailyData[domkiNumber].payments[method] = parseFloat(amount) || 0;
+            saveToStorage();
+            renderDomkiContent(domkiNumber);
+        }
+
+        function calculateDomkiTotal(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented) {
+                return '<div style="text-align: center; color: #666; padding: 20px;">🚫 Домик не сдается сегодня</div>';
+            }
+            
+            const currentDate = new Date();
+            const rentPrice = data.isExtension ? 0 : calculateRentPrice(currentDate, data.daysRented);
+            
+            let total = rentPrice;
+            let details = [];
+            
+            if (!data.isExtension) {
+                details.push(`<div class="summary-item"><span class="summary-label">Аренда домика (${data.daysRented} дня):</span><span class="summary-value">${Math.round(rentPrice)}₽</span></div>`);
+                
+                if (data.guests > 2) {
+                    const guestExtra = (data.guests - 2) * appData.prices.guest_extra * data.daysRented;
+                    total += guestExtra;
+                    details.push(`<div class="summary-item"><span class="summary-label">Доплата за гостей (${data.guests - 2} × ${data.daysRented}дн):</span><span class="summary-value">+${guestExtra}₽</span></div>`);
+                }
+                
+                if (data.animals > 0) {
+                    const animalFee = data.animals * appData.prices.animal_fee;
+                    total += animalFee;
+                    details.push(`<div class="summary-item"><span class="summary-label">Животные (${data.animals}):</span><span class="summary-value">+${animalFee}₽</span></div>`);
+                }
+                
+                const zalog = data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                total += zalog;
+                details.push(`<div class="summary-item"><span class="summary-label">Залог:</span><span class="summary-value">+${zalog}₽</span></div>`);
+            } else {
+                details.push(`<div class="summary-item"><span class="summary-label">Продление аренды:</span><span class="summary-value">0₽</span></div>`);
+                details.push(`<div class="summary-item"><span class="summary-label">Залог (при продлении):</span><span class="summary-value">0₽</span></div>`);
+            }
+            
+            if (data.chan) {
+                total += appData.prices.chan;
+                details.push(`<div class="summary-item"><span class="summary-label">Чан:</span><span class="summary-value">+${appData.prices.chan}₽</span></div>`);
+            }
+            
+            if (data.banya) {
+                total += appData.prices.banya;
+                details.push(`<div class="summary-item"><span class="summary-label">Баня:</span><span class="summary-value">+${appData.prices.banya}₽</span></div>`);
+            }
+            
+            if (data.drova) {
+                total += appData.prices.drova;
+                details.push(`<div class="summary-item"><span class="summary-label">Дрова:</span><span class="summary-value">+${appData.prices.drova}₽</span></div>`);
+            }
+            
+            details.push(`<div class="summary-item" style="background: #e8f5e8; font-size: 18px;"><span class="summary-label">ИТОГО к оплате:</span><span class="summary-value">${Math.round(total)}₽</span></div>`);
+            
+            return details.join('');
+        }
+
+        function calculateDomkiTotalAmount(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented) return 0;
+    
+            const currentDate = new Date();
+            let total = 0;
+    
+            // АРЕНДА: только для первого дня или однодневной аренды
+            if (!data.isExtension) {
+                const rentPrice = calculateRentPrice(currentDate, data.daysRented);
+                total += rentPrice;
+        
+                // ГОСТИ: умножаем на количество дней (только сверх 2-х человек)
+                if (data.guests > 2) {
+                   total += (data.guests - 2) * appData.prices.guest_extra * data.daysRented;
+                }
+        
+                // ЖИВОТНЫЕ: не умножаем на дни (фиксированная плата)
+                if (data.animals > 0) {
+                    total += data.animals * appData.prices.animal_fee;
+                }
+        
+                // ЗАЛОГ: только для первого дня
+                const zalog = data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+             total += zalog;
+            }
+    
+            // УСЛУГИ: всегда считаем (чан, баня, дрова)
+            if (data.chan) total += appData.prices.chan;
+            if (data.banya) total += appData.prices.banya;
+            if (data.drova) total += appData.prices.drova;
+    
+            return Math.round(total);
+        }
+
+        // НОВАЯ ФУНКЦИЯ: Расчет суммы для текущего периода (с полной стоимостью аренды)
+        function calculateDomkiTotalForCurrentPeriod(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            if (!data.rented) return 0;
+    
+            const currentDate = new Date();
+            let total = 0;
+    
+            // АРЕНДА: полная стоимость (100%) для текущего периода
+            if (!data.isExtension) {
+                const rentPrice = calculateFullRentPrice(currentDate, data.daysRented); // 100% стоимости
+                total += rentPrice;
+        
+                // ГОСТИ: умножаем на количество дней (только сверх 2-х человек)
+                if (data.guests > 2) {
+                   total += (data.guests - 2) * appData.prices.guest_extra * data.daysRented;
+                }
+        
+                // ЖИВОТНЫЕ: не умножаем на дни (фиксированная плата)
+                if (data.animals > 0) {
+                    total += data.animals * appData.prices.animal_fee;
+                }
+        
+                // ЗАЛОГ: только для первого дня
+                const zalog = data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                total += zalog;
+            }
+    
+            // УСЛУГИ: всегда считаем (чан, баня, дрова)
+            if (data.chan) total += appData.prices.chan;
+            if (data.banya) total += appData.prices.banya;
+            if (data.drova) total += appData.prices.drova;
+    
+            return Math.round(total);
+        }
+
+        function renderPaymentDetails(domkiNumber) {
+            const data = appData.dailyData[domkiNumber];
+            const total = calculateDomkiTotalAmount(domkiNumber);
+            const selectedMethods = Object.keys(data.payments);
+            
+            if (selectedMethods.length === 0) {
+                return '<p style="color: #666;">Выберите способы оплаты</p>';
+            }
+            
+            let html = '<h4>Распределение оплаты:</h4>';
+            let allocated = 0;
+            
+            selectedMethods.forEach(method => {
+                const currentAmount = data.payments[method] || 0;
+                allocated += currentAmount;
+                html += `
+                    <div style="margin: 10px 0;">
+                        <label>${method}:</label>
+                        <input type="number" class="input-field" 
+                               value="${currentAmount}"
+                               onchange="updatePaymentAmount(${domkiNumber}, '${method}', this.value)"
+                               placeholder="Введите сумму">
+                    </div>
+                `;
+            });
+            
+            const remaining = total - allocated;
+            html += `<div style="margin: 10px 0; padding: 10px; background: ${remaining === 0 ? '#e8f5e8' : '#ffebee'}; border-radius: 5px;">
+                        <strong>Осталось распределить: ${remaining}₽</strong>
+                        ${remaining !== 0 ? '<br><small style="color: #d32f2f;">Суммы распределены не полностью!</small>' : '<br><small style="color: #4CAF50;">Все суммы распределены</small>'}
+                    </div>`;
+            
+            return html;
+        }
+
+        function updateDailySummary() {
+            let totalIncome = 0;
+            let totalZalog = 0;
+            let totalChans = 0;
+            let totalBanyas = 0;
+            let totalDrova = 0;
+            let totalUnallocated = 0;
+            
+            let paymentTotals = {};
+            appData.paymentMethods.forEach(method => {
+                paymentTotals[method] = 0;
+            });
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                
+                if (!data.rented) continue;
+                
+                const domkiTotal = calculateDomkiTotalAmount(domkiNumber);
+                totalIncome += domkiTotal;
+                
+                if (!data.isExtension) {
+                    const zalog = data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                    totalZalog += zalog;
+                }
+                
+                if (data.chan) totalChans++;
+                if (data.banya) totalBanyas++;
+                if (data.drova) totalDrova++;
+                
+                let domkiAllocated = 0;
+                for (const [method, amount] of Object.entries(data.payments)) {
+                    if (paymentTotals.hasOwnProperty(method)) {
+                        paymentTotals[method] += amount;
+                        domkiAllocated += amount;
+                    }
+                }
+                
+                const domkiUnallocated = domkiTotal - domkiAllocated;
+                totalUnallocated += domkiUnallocated;
+            }
+            
+            const netIncome = totalIncome - totalZalog;
+            
+            const summaryHTML = `
+                <div class="summary-item">
+                    <span class="summary-label">Общий доход:</span>
+                    <span class="summary-value">${totalIncome}₽</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Из них залоговые:</span>
+                    <span class="summary-value">${totalZalog}₽</span>
+                </div>
+                <div class="summary-item" style="background: #e8f5e8;">
+                    <span class="summary-label">Чистый доход (без залогов):</span>
+                    <span class="summary-value">${netIncome}₽</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Итого чанов:</span>
+                    <span class="summary-value">${totalChans} шт</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Итого бань:</span>
+                    <span class="summary-value">${totalBanyas} шт</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Итого дров:</span>
+                    <span class="summary-value">${totalDrova} шт</span>
+                </div>
+            `;
+            
+            let paymentHTML = '';
+            let totalAllocated = 0;
+            
+            for (const [method, amount] of Object.entries(paymentTotals)) {
+                paymentHTML += `
+                    <div class="summary-item">
+                        <span class="summary-label">${method}:</span>
+                        <span class="summary-value">${amount}₽</span>
+                    </div>
+                `;
+                totalAllocated += amount;
+            }
+            
+            paymentHTML += `
+                <div class="summary-item" style="background: ${totalUnallocated > 0 ? '#ffebee' : '#e8f5e8'};">
+                    <span class="summary-label">${totalUnallocated > 0 ? '⚠️ Нераспределенные средства:' : '✅ Все средства распределены'}</span>
+                    <span class="summary-value">${totalUnallocated}₽</span>
+                </div>
+            `;
+            
+            document.getElementById('daily-totals').innerHTML = summaryHTML;
+            document.getElementById('payment-distribution').innerHTML = paymentHTML;
+            
+            const unallocatedSection = document.getElementById('unallocated-funds-section');
+            const unallocatedDisplay = document.getElementById('unallocated-funds-display');
+            
+            if (totalUnallocated > 0) {
+                unallocatedSection.style.display = 'block';
+                unallocatedDisplay.innerHTML = `
+                    <div style="text-align: center; padding: 10px;">
+                        <h3 style="color: #d32f2f;">Обнаружены нераспределенные средства: ${totalUnallocated}₽</h3>
+                        <p>Пожалуйста, вернитесь к отчетам по домикам и распределите все суммы по способам оплаты.</p>
+                    </div>
+                `;
+            } else {
+                unallocatedSection.style.display = 'none';
+            }
+        }
+
+        // ОБНОВЛЕННАЯ ФУНКЦИЯ: Отправка в WhatsApp с текстом вместо эмодзи и множественной рассылкой
+        function sendWhatsAppReport() {
+            updateDailySummary();
+            
+            let report = `📊 Отчет за ${new Date().toLocaleDateString('ru-RU')}\n\n`;
+            
+            let totalIncome = 0;
+            let totalZalog = 0;
+            let totalChans = 0;
+            let totalBanyas = 0;
+            let totalDrova = 0;
+            let extensionsCount = 0;
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                
+                if (!data.rented) {
+                    report += `Домик ${domkiNumber}: НЕ СДАЕТСЯ\n`;
+                    continue;
+                }
+                
+                const domkiTotal = calculateDomkiTotalAmount(domkiNumber);
+                totalIncome += domkiTotal;
+                
+                if (data.isExtension) {
+                    extensionsCount++;
+                    report += `Домик ${domkiNumber}: ПРОДЛЕНИЕ АРЕНДЫ\n`;
+                } else {
+                    const zalog = data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                    totalZalog += zalog;
+                    report += `Домик ${domkiNumber} (${data.daysRented} дня): ${domkiTotal}₽\n`;
+                }
+                
+                report += `Гости: ${data.guests}, Животные: ${data.animals}\n`;
+                
+                // ЗАМЕНА ЭМОДЗИ НА ТЕКСТ
+                let servicesText = '';
+                if (data.chan) servicesText += 'Чан ';
+                if (data.banya) servicesText += 'Баня ';
+                if (data.drova) servicesText += 'Дрова ';
+                
+                report += `Услуги: ${servicesText || 'нет'}\n`;
+                
+                if (Object.keys(data.payments).length > 0) {
+                    report += `Оплата: `;
+                    for (const [method, amount] of Object.entries(data.payments)) {
+                        if (amount > 0) {
+                            report += `${method}: ${amount}₽ `;
+                        }
+                    }
+                    report += `\n`;
+                }
+                report += `\n`;
+                
+                if (data.chan) totalChans++;
+                if (data.banya) totalBanyas++;
+                if (data.drova) totalDrova++;
+            }
+            
+            const netIncome = totalIncome - totalZalog;
+            
+            report += `ОБЩИЕ ИТОГИ:\n`;
+            report += `Общий доход: ${totalIncome}₽\n`;
+            report += `Из них залоговые: ${totalZalog}₽\n`;
+            report += `Чистый доход: ${netIncome}₽\n`;
+            report += `Чаны: ${totalChans} шт\n`;
+            report += `Бани: ${totalBanyas} шт\n`;
+            report += `Дрова: ${totalDrova} шт\n`;
+            if (extensionsCount > 0) {
+                report += `Продлений аренды: ${extensionsCount} шт\n`;
+            }
+            
+            report += `\nРАСПРЕДЕЛЕНИЕ ОПЛАТ:\n`;
+            let paymentTotals = {};
+            appData.paymentMethods.forEach(method => {
+                paymentTotals[method] = 0;
+            });
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                if (data.rented) {
+                    for (const [method, amount] of Object.entries(data.payments)) {
+                        if (paymentTotals.hasOwnProperty(method)) {
+                            paymentTotals[method] += amount;
+                        }
+                    }
+                }
+            }
+            
+            for (const [method, amount] of Object.entries(paymentTotals)) {
+                if (amount > 0) {
+                    report += `${method}: ${amount}₽\n`;
+                }
+            }
+            
+            const encodedReport = encodeURIComponent(report);
+            
+            // МНОЖЕСТВЕННАЯ РАССЫЛКА НА ВСЕ НОМЕРА
+            if (appData.whatsappNumbers.length > 0) {
+                let sentCount = 0;
+                appData.whatsappNumbers.forEach(number => {
+                    const whatsappUrl = `https://wa.me/${number}?text=${encodedReport}`;
+                    window.open(whatsappUrl, '_blank');
+                    sentCount++;
+                });
+                alert(`📱 Отчет отправлен на ${sentCount} номер(ов) в WhatsApp!`);
+            } else {
+                window.open(`https://wa.me/?text=${encodedReport}`, '_blank');
+                alert('📱 Отчет подготовлен для отправки в WhatsApp! Добавьте номера в настройках для автоматической рассылки.');
+            }
+        }
+
+        async function saveDailyReport() {
+            updateDailySummary();
+            
+            let totalIncome = 0;
+            let totalZalog = 0;
+            let totalChans = 0;
+            let totalBanyas = 0;
+            let totalDrova = 0;
+            let extensionsCount = 0;
+            let paymentTotals = {};
+            let domkiDetails = {};
+            
+            appData.paymentMethods.forEach(method => {
+                paymentTotals[method] = 0;
+            });
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                domkiDetails[domkiNumber] = JSON.parse(JSON.stringify(data));
+                
+                if (data.rented) {
+                    totalIncome += calculateDomkiTotalAmount(domkiNumber);
+                    
+                    if (data.isExtension) {
+                        extensionsCount++;
+                    } else {
+                        totalZalog += data.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                    }
+                    
+                    if (data.chan) totalChans++;
+                    if (data.banya) totalBanyas++;
+                    if (data.drova) totalDrova++;
+                    
+                    for (const [method, amount] of Object.entries(data.payments)) {
+                        if (paymentTotals.hasOwnProperty(method)) {
+                            paymentTotals[method] += amount;
+                        }
+                    }
+                }
+            }
+            
+            const netIncome = totalIncome - totalZalog;
+            const currentDate = new Date();
+            
+            const report = {
+                date: currentDate.toISOString(),
+                totalIncome: totalIncome,
+                totalZalog: totalZalog,
+                netIncome: netIncome,
+                totalChans: totalChans,
+                totalBanyas: totalBanyas,
+                totalDrova: totalDrova,
+                extensionsCount: extensionsCount,
+                paymentTotals: paymentTotals,
+                domkiData: domkiDetails,
+                detailedReport: generateDetailedReport(),
+                periodInfo: getPeriodForDate(currentDate)
+            };
+            
+            appData.archive.push(report);
+            await saveToStorage(); // Ждём завершения сохранения в облако
+            
+            // Обновляем экран архива, если он открыт
+            const archiveScreen = document.getElementById('archive-screen');
+            if (archiveScreen && archiveScreen.classList.contains('active')) {
+                updateArchiveScreen();
+            }
+            
+            alert('✅ Детальный отчет сохранен в архив!');
+        }
+
+        // ОБНОВЛЕННАЯ ФУНКЦИЯ: Генерация детального отчета с текстом вместо эмодзи
+        function generateDetailedReport() {
+            let report = `ДЕТАЛЬНЫЙ ОТЧЕТ ЗА ${new Date().toLocaleDateString('ru-RU')}\n\n`;
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const data = appData.dailyData[domkiNumber];
+                report += `ДОМИК ${domkiNumber}:\n`;
+                report += `Статус: ${data.rented ? (data.isExtension ? 'ПРОДЛЕНИЕ АРЕНДЫ' : 'СДАЕТСЯ') : 'НЕ СДАЕТСЯ'}\n`;
+                
+                if (data.rented) {
+                    report += `Дней аренды: ${data.daysRented}\n`;
+                    report += `Гости: ${data.guests}\n`;
+                    report += `Животные: ${data.animals}\n`;
+                    
+                    // ЗАМЕНА ЭМОДЗИ НА ТЕКСТ
+                    let servicesText = '';
+                    if (data.chan) servicesText += 'Чан ';
+                    if (data.banya) servicesText += 'Баня ';
+                    if (data.drova) servicesText += 'Дрова ';
+                    
+                    report += `Услуги: ${servicesText || 'нет'}\n`;
+                    report += `Итого по домику: ${calculateDomkiTotalAmount(domkiNumber)}₽\n`;
+                    
+                    if (Object.keys(data.payments).length > 0) {
+                        report += `Оплата: `;
+                        for (const [method, amount] of Object.entries(data.payments)) {
+                            if (amount > 0) {
+                                report += `${method}: ${amount}₽ `;
+                            }
+                        }
+                        report += `\n`;
+                    }
+                }
+                report += `\n`;
+            }
+            
+            return report;
+        }
+
+        function updateArchiveScreen() {
+            if (appData.archive.length === 0) {
+                document.getElementById('archive-list').innerHTML = '<div style="text-align: center; color: #666; padding: 40px;">Архив пуст</div>';
+                document.getElementById('archive-stats').innerHTML = '';
+                return;
+            }
+            
+            const totalReports = appData.archive.length;
+            const totalIncome = appData.archive.reduce((sum, report) => sum + report.totalIncome, 0);
+            const totalNetIncome = appData.archive.reduce((sum, report) => sum + report.netIncome, 0);
+            
+            // Новая статистика по периодам 20-19 числа с обновленной логикой расчета
+            const periodStats = calculatePeriodStats();
+            
+            document.getElementById('archive-stats').innerHTML = `
+                <div style="background: #e8f5e8; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                    <h3>📊 Статистика архива</h3>
+                    <div class="summary-item">
+                        <span class="summary-label">Всего отчетов:</span>
+                        <span class="summary-value">${totalReports}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Общий доход:</span>
+                        <span class="summary-value">${totalIncome}₽</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Общий чистый доход:</span>
+                        <span class="summary-value">${totalNetIncome}₽</span>
+                    </div>
+                    
+                    <div style="margin-top: 20px; padding-top: 15px; border-top: 2px solid #4CAF50;">
+                        <h4>📈 Статистика по периодам (20-19 числа)</h4>
+                        <div class="summary-item">
+                            <span class="summary-label">Текущий период:</span>
+                            <span class="summary-value">${periodStats.currentPeriod.netIncome}₽</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Начало периода:</span>
+                            <span class="summary-value">${periodStats.currentPeriod.startDate}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Конец периода:</span>
+                            <span class="summary-value">${periodStats.currentPeriod.endDate}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Отчетов в периоде:</span>
+                            <span class="summary-value">${periodStats.currentPeriod.reportsCount}</span>
+                        </div>
+                        ${periodStats.previousPeriods.length > 0 ? `
+                        <div style="margin-top: 15px;">
+                            <h5>📅 Годовая статистика (последние 12 периодов):</h5>
+                            ${periodStats.previousPeriods.map(period => `
+                                <div class="summary-item" style="font-size: 12px;">
+                                    <span class="summary-label">${period.periodName}:</span>
+                                    <span class="summary-value">${period.netIncome}₽ (${period.reportsCount} отч.)</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ` : '<p style="color: #666; text-align: center; margin-top: 10px;">Нет данных за предыдущие периоды</p>'}
+                    </div>
+                </div>
+            `;
+            
+            let archiveHTML = '';
+            appData.archive.forEach((report, index) => {
+                const date = new Date(report.date).toLocaleDateString('ru-RU');
+                const hasExtensions = report.extensionsCount > 0;
+                
+                archiveHTML += `
+                    <div class="archive-item" onclick="showArchiveDetail(${index})">
+                        <div class="archive-header">
+                            <span class="archive-date">${date}</span>
+                            <span class="archive-amount">${report.totalIncome}₽</span>
+                        </div>
+                        <div class="archive-details">
+                            Залоги: ${report.totalZalog}₽ | Чистый: ${report.netIncome}₽ | Чаны: ${report.totalChans} шт | Бани: ${report.totalBanyas} шт | Дрова: ${report.totalDrova || 0} шт
+                            ${hasExtensions ? ` | Продления: ${report.extensionsCount} шт` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('archive-list').innerHTML = archiveHTML;
+        }
+
+        // ОБНОВЛЕННАЯ ФУНКЦИЯ: Расчет статистики по периодам с новой логикой для текущего периода
+        function calculatePeriodStats() {
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            
+            // Убеждаемся, что у всех отчетов есть periodInfo
+            appData.archive.forEach(report => {
+                if (!report.periodInfo) {
+                    report.periodInfo = getPeriodForDate(new Date(report.date));
+                }
+            });
+            
+            // Определяем текущий период
+            const currentPeriodInfo = getPeriodForDate(now);
+            
+            // Собираем отчеты за текущий период
+            const currentPeriodReports = appData.archive.filter(report => {
+                return report.periodInfo.periodName === currentPeriodInfo.periodName;
+            });
+
+            // РАСЧЕТ ДЛЯ ТЕКУЩЕГО ПЕРИОДА С ПОЛНОЙ СТОИМОСТЬЮ АРЕНДЫ (100%)
+            let currentPeriodNetIncome = 0;
+            
+            currentPeriodReports.forEach(report => {
+                // Для текущего периода используем полную стоимость аренды
+                let periodNetIncome = 0;
+                
+                for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                    const domkiData = report.domkiData[domkiNumber];
+                    if (domkiData.rented) {
+                        // Используем полную стоимость аренды для текущего периода
+                        const currentDate = new Date(report.date);
+                        let domkiTotal = 0;
+                        
+                        if (!domkiData.isExtension) {
+                            const rentPrice = calculateFullRentPrice(currentDate, domkiData.daysRented); // 100% стоимости
+                            domkiTotal += rentPrice;
+                            
+                            // ГОСТИ
+                            if (domkiData.guests > 2) {
+                                domkiTotal += (domkiData.guests - 2) * appData.prices.guest_extra * domkiData.daysRented;
+                            }
+                            
+                            // ЖИВОТНЫЕ
+                            if (domkiData.animals > 0) {
+                                domkiTotal += domkiData.animals * appData.prices.animal_fee;
+                            }
+                            
+                            // УСЛУГИ
+                            if (domkiData.chan) domkiTotal += appData.prices.chan;
+                            if (domkiData.banya) domkiTotal += appData.prices.banya;
+                            if (domkiData.drova) domkiTotal += appData.prices.drova;
+                            
+                            // НЕ ВКЛЮЧАЕМ ЗАЛОГИ в чистый доход для текущего периода
+                            // const zalog = domkiData.animals > 0 ? appData.prices.zalog_animal : appData.prices.zalog_base;
+                            // domkiTotal -= zalog; // Исключаем залоги из чистого дохода
+                        } else {
+                            // Для продления считаем только услуги
+                            if (domkiData.chan) domkiTotal += appData.prices.chan;
+                            if (domkiData.banya) domkiTotal += appData.prices.banya;
+                            if (domkiData.drova) domkiTotal += appData.prices.drova;
+                        }
+                        
+                        periodNetIncome += Math.round(domkiTotal);
+                    }
+                }
+                
+                currentPeriodNetIncome += periodNetIncome;
+            });
+            
+            // Собираем отчеты за предыдущие периоды за последний год
+            const previousPeriods = [];
+            const allPeriods = {};
+            
+            // Группируем отчеты по периодам (для предыдущих периодов используем старую логику)
+            appData.archive.forEach(report => {
+                const periodName = report.periodInfo.periodName;
+                if (periodName === currentPeriodInfo.periodName) return; // Пропускаем текущий период
+                
+                if (!allPeriods[periodName]) {
+                    allPeriods[periodName] = {
+                        netIncome: 0,
+                        reportsCount: 0,
+                        periodName: periodName
+                    };
+                }
+                // Для предыдущих периодов используем старую логику расчета (1/2 стоимости)
+                allPeriods[periodName].netIncome += report.netIncome;
+                allPeriods[periodName].reportsCount++;
+            });
+            
+            // Сортируем периоды по дате (новые сначала)
+            const sortedPeriods = Object.values(allPeriods)
+                .sort((a, b) => {
+                    // Сортируем по названию периода (предполагая формат "месяц год")
+                    return b.periodName.localeCompare(a.periodName);
+                })
+                .slice(0, 12); // Берем последние 12 периодов (ГОДОВАЯ СТАТИСТИКА)
+            
+            return {
+                currentPeriod: {
+                    netIncome: currentPeriodNetIncome,
+                    startDate: new Date(currentPeriodInfo.startDate).toLocaleDateString('ru-RU'),
+                    endDate: new Date(currentPeriodInfo.endDate).toLocaleDateString('ru-RU'),
+                    reportsCount: currentPeriodReports.length,
+                    periodName: currentPeriodInfo.periodName
+                },
+                previousPeriods: sortedPeriods
+            };
+        }
+
+        function showArchiveDetail(reportIndex) {
+            const report = appData.archive[reportIndex];
+            const date = new Date(report.date).toLocaleDateString('ru-RU');
+            
+            document.getElementById('archive-detail-date').textContent = date;
+            
+            let detailHTML = `
+                <div class="calculation-box">
+                    <h3>💰 Финансовые итоги</h3>
+                    <div class="summary-item">
+                        <span class="summary-label">Общий доход:</span>
+                        <span class="summary-value">${report.totalIncome}₽</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Из них залоговые:</span>
+                        <span class="summary-value">${report.totalZalog}₽</span>
+                    </div>
+                    <div class="summary-item" style="background: #e8f5e8;">
+                        <span class="summary-label">Чистый доход (без залогов):</span>
+                        <span class="summary-value">${report.netIncome}₽</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Итого чанов:</span>
+                        <span class="summary-value">${report.totalChans} шт</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Итого бань:</span>
+                        <span class="summary-value">${report.totalBanyas} шт</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Итого дров:</span>
+                        <span class="summary-value">${report.totalDrova || 0} шт</span>
+                    </div>
+                    ${report.extensionsCount > 0 ? `
+                    <div class="summary-item">
+                        <span class="summary-label">Продлений аренды:</span>
+                        <span class="summary-value">${report.extensionsCount} шт</span>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="payment-totals">
+                    <h3>💳 Распределение по способам оплаты</h3>
+            `;
+            
+            for (const [method, amount] of Object.entries(report.paymentTotals)) {
+                if (amount > 0) {
+                    detailHTML += `
+                        <div class="summary-item">
+                            <span class="summary-label">${method}:</span>
+                            <span class="summary-value">${amount}₽</span>
+                        </div>
+                    `;
+                }
+            }
+            
+            detailHTML += `</div>`;
+            
+            detailHTML += `<div class="calculation-box"><h3>🏠 Детали по домикам</h3>`;
+            
+            for (let domkiNumber = 1; domkiNumber <= 4; domkiNumber++) {
+                const domkiData = report.domkiData[domkiNumber];
+                detailHTML += `
+                    <div style="margin: 15px 0; padding: 15px; background: #f5f5f5; border-radius: 8px;">
+                        <h4>Домик ${domkiNumber}</h4>
+                        <div class="summary-item">
+                            <span class="summary-label">Статус:</span>
+                            <span class="summary-value">${domkiData.rented ? (domkiData.isExtension ? '🔄 Продление' : '✅ Сдается') : '🚫 Не сдается'}</span>
+                        </div>
+                `;
+                
+                if (domkiData.rented) {
+                    detailHTML += `
+                        <div class="summary-item">
+                            <span class="summary-label">Дней аренды:</span>
+                            <span class="summary-value">${domkiData.daysRented}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Гости:</span>
+                            <span class="summary-value">${domkiData.guests}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Животные:</span>
+                            <span class="summary-value">${domkiData.animals}</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="summary-label">Услуги:</span>
+                            <span class="summary-value">${domkiData.chan ? 'Чан ' : ''}${domkiData.banya ? 'Баня ' : ''}${domkiData.drova ? 'Дрова' : ''}</span>
+                        </div>
+                    `;
+                    
+                    if (Object.keys(domkiData.payments).length > 0) {
+                        detailHTML += `<div style="margin-top: 10px;"><strong>Оплата:</strong>`;
+                        for (const [method, amount] of Object.entries(domkiData.payments)) {
+                            if (amount > 0) {
+                                detailHTML += `<div>${method}: ${amount}₽</div>`;
+                            }
+                        }
+                        detailHTML += `</div>`;
+                    }
+                }
+                
+                detailHTML += `</div>`;
+            }
+            
+            detailHTML += `</div>`;
+            
+            const deleteBtn = document.getElementById('delete-report-btn');
+            if (appData.currentUser === 'admin') {
+                deleteBtn.style.display = 'inline-block';
+                deleteBtn.setAttribute('data-report-index', reportIndex);
+            } else {
+                deleteBtn.style.display = 'none';
+            }
+            
+            document.getElementById('archive-detail-content').innerHTML = detailHTML;
+            showScreen('archive-detail-screen');
+        }
+
+        function deleteArchiveReport() {
+            if (appData.currentUser !== 'admin') {
+                alert('❌ Только администратор может удалять отчеты!');
+                return;
+            }
+            
+            const reportIndex = parseInt(document.getElementById('delete-report-btn').getAttribute('data-report-index'));
+            
+            if (confirm('Вы уверены, что хотите удалить этот отчет? Это действие нельзя отменить.')) {
+                appData.archive.splice(reportIndex, 1);
+                saveToStorage();
+                alert('✅ Отчет удален!');
+                showScreen('archive-screen');
+            }
+        }
+
+        function updatePricesEditor() {
+            const prices = appData.prices;
+            const priceNames = {
+                'guest_extra': 'Доплата за гостя (сверх 2-х)',
+                'animal_fee': 'Доплата за животное',
+                'chan': 'Чан',
+                'banya': 'Баня',
+                'drova': 'Дрова',
+                'zalog_base': 'Залог (базовый)',
+                'zalog_animal': 'Залог (с животными)'
+            };
+            
+            let html = '<div class="price-grid">';
+            
+            for (const [key, value] of Object.entries(prices)) {
+                html += `
+                    <div class="price-item">
+                        <span>${priceNames[key]}:</span>
+                        <input type="number" class="price-input" value="${value}" 
+                               onchange="updatePrice('${key}', this.value)">
+                        <span>₽</span>
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            document.getElementById('prices-editor').innerHTML = html;
+        }
+
+        function updatePrice(key, value) {
+            appData.prices[key] = parseInt(value) || 0;
+            saveToStorage();
+        }
+
+        function updateDayTypeEditor() {
+            const dayTypes = appData.dayTypePrices;
+            const dayTypeNames = {
+                'weekday': 'Будний день (пн-чт)',
+                'friday': 'Пятница',
+                'saturday': 'Суббота',
+                'sunday': 'Воскресенье',
+                'holiday': 'Праздничный день'
+            };
+            
+            let html = '<div class="price-grid">';
+            
+            for (const [key, value] of Object.entries(dayTypes)) {
+                html += `
+                    <div class="price-item">
+                        <span>${dayTypeNames[key]}:</span>
+                        <input type="number" class="price-input" value="${value}" 
+                               onchange="updateDayTypePrice('${key}', this.value)">
+                        <span>₽</span>
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            document.getElementById('day-type-editor').innerHTML = html;
+        }
+
+        function updateDayTypePrice(key, value) {
+            appData.dayTypePrices[key] = parseInt(value) || 0;
+            saveToStorage();
+        }
+
+        function generateCalendar() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            
+            let html = '<div class="calendar-grid">';
+            
+            const daysOfWeek = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+            daysOfWeek.forEach(day => {
+                html += `<div style="text-align: center; font-weight: bold; padding: 10px;">${day}</div>`;
+            });
+            
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const daysInMonth = lastDay.getDate();
+            
+            for (let i = 0; i < (firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1); i++) {
+                html += '<div></div>';
+            }
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isHoliday = appData.holidays.includes(dateStr);
+                const isToday = day === now.getDate() && month === now.getMonth();
+                const dayOfWeek = new Date(year, month, day).getDay();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                
+                let classes = 'calendar-day';
+                if (isHoliday) classes += ' holiday';
+                if (isWeekend) classes += ' weekend';
+                if (isToday) classes += ' today';
+                
+                html += `
+                    <div class="${classes}" onclick="toggleHoliday('${dateStr}')">
+                        ${day}
+                        ${isHoliday ? '🎉' : ''}
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            document.getElementById('calendar-container').innerHTML = html;
+        }
+
+        function toggleHoliday(dateStr) {
+            const index = appData.holidays.indexOf(dateStr);
+            if (index > -1) {
+                appData.holidays.splice(index, 1);
+            } else {
+                appData.holidays.push(dateStr);
+            }
+            saveToStorage();
+            generateCalendar();
+        }
+
+        function loadWhatsAppNumbers() {
+            document.getElementById('whatsapp-numbers').value = appData.whatsappNumbers.join(', ');
+        }
+
+        function saveWhatsAppNumbers() {
+            const numbersText = document.getElementById('whatsapp-numbers').value;
+            const numbers = numbersText.split(',')
+                .map(num => num.trim())
+                .filter(num => num.length === 11 && /^79\d{9}$/.test(num));
+            
+            appData.whatsappNumbers = numbers;
+            saveToStorage();
+            alert(`✅ Сохранено ${numbers.length} номер(ов) для WhatsApp рассылки`);
+        }
+
+        // Инициализация при загрузке страницы
+        window.onload = init;          
+    </script>
+</body>
+</html>
